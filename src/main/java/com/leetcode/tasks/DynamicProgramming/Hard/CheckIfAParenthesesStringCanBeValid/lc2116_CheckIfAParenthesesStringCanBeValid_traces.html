@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>lo/hi баланс-диапазон: лифт без подвала</title>
+<style>
+  :root {
+    --bg: #1c1c1e;
+    --surface: #262628;
+    --surface2: #2e2e31;
+    --border: #3a3a3d;
+    --text: #e8e6e1;
+    --text-secondary: #9a9a9d;
+    --mono: 'SF Mono', Consolas, monospace;
+
+    --coral: #d85a30;
+    --coral-bg: #3a2a22;
+    --amber: #ef9f27;
+    --amber-bg: #3a3020;
+    --teal: #1d9e75;
+    --teal-bg: #1e332c;
+    --red: #b42318;
+    --red-bg: #3a1f1c;
+    --neutral-bg: #2e2e31;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 60px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  h1 { font-size: 20px; font-weight: 600; text-align: center; margin: 0 0 4px; }
+  .subtitle { text-align: center; color: var(--text-secondary); font-size: 13px; margin-bottom: 8px; }
+  .analogy {
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 13px;
+    max-width: 560px;
+    margin: 0 auto 24px;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 820px; margin: 0 auto; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 20px; }
+  .tab {
+    padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text-secondary); font-size: 13px; cursor: pointer;
+  }
+  .tab.active { background: var(--surface2); color: var(--text); border-color: var(--amber); }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  .scenario-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .scenario-string { font-family: var(--mono); color: var(--text-secondary); font-size: 13px; margin-bottom: 14px; }
+
+  svg { display: block; width: 100%; height: auto; margin-bottom: 4px; }
+
+  rect.box { fill: var(--neutral-bg); stroke: var(--border); }
+  rect.c-coral { fill: var(--coral-bg); stroke: var(--coral); }
+  rect.c-amber { fill: var(--amber-bg); stroke: var(--amber); }
+  rect.c-red { fill: var(--red-bg); stroke: var(--red); }
+  text.charlabel { font-size: 20px; font-weight: 600; fill: var(--text); font-family: var(--mono); }
+  text.idxlabel { font-size: 11px; fill: var(--text-secondary); }
+  text.lohival { font-size: 14px; font-weight: 600; fill: var(--text); font-family: var(--mono); }
+  text.rowlabel { font-size: 12px; fill: var(--text-secondary); text-anchor: end; }
+  text.floorlabel { font-size: 11px; fill: var(--text-secondary); }
+
+  .capbox {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; margin-top: 8px; font-size: 14px; line-height: 1.65; min-height: 70px;
+  }
+  .capbox b { color: var(--amber); }
+  .formula { font-family: var(--mono); background: #1a1a1c; color: #7fd0e8; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+
+  .controls { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+  .btn { padding: 9px 18px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); cursor: pointer; font-size: 14px; }
+  .btn:disabled { opacity: 0.3; cursor: default; }
+  .btn:hover:not(:disabled) { border-color: var(--amber); }
+  .stepind { color: var(--text-secondary); font-size: 13px; }
+
+  .result { margin-top: 14px; padding: 10px 14px; border-radius: 8px; background: var(--surface2); font-size: 13px; color: var(--text-secondary); display: none; }
+  .result.show { display: block; }
+  .result b { color: var(--text); }
+  .result.bad b { color: var(--red); }
+  .result.good b { color: var(--teal); }
+
+  code { font-family: var(--mono); background: #1a1a1c; color: #7fd0e8; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .refcode { font-family: var(--mono); background: #1a1a1c; color: #7fd0e8; padding: 10px 14px; border-radius: 8px; font-size: 14px; margin: 0 0 6px; overflow-x: auto; }
+  .refnote { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>lo / hi баланс-диапазон — трейсы</h1>
+  <div class="subtitle">Строки со скобками и wildcard "*" · валидность через диапазон возможного баланса</div>
+  <div class="analogy">
+    Аналогия: лифт без подвала. Этаж = текущий баланс скобок. "(" — нажали "вверх", ")" — нажали "вниз",
+    "*" — турист-джокер, который мог нажать и вверх, и вниз (или вообще никуда) — поэтому диапазон возможных
+    этажей расширяется в обе стороны. Здание без подвала: если лифт "хочет" уйти ниже этажа 0 — считаем,
+    что он застрял на 0 (<code>lo = max(lo, 0)</code>). Если даже САМЫЙ высокий вариант (<code>hi</code>)
+    уходит в минус — значит лифт обязан провалиться под землю в любом случае → невалидно, дальше не считаем.
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="panel">
+    <div class="scenario-title" id="scTitle"></div>
+    <div class="scenario-string" id="scString"></div>
+    <svg id="svg" viewBox="0 0 700 260" role="img"></svg>
+    <div class="capbox" id="capbox"></div>
+    <div class="controls">
+      <button class="btn" id="prevBtn">Назад</button>
+      <span class="stepind" id="stepInd"></span>
+      <button class="btn" id="nextBtn">Далее</button>
+    </div>
+    <div class="result" id="resultBox"></div>
+  </div>
+
+  <div class="panel" style="margin-top:20px;">
+    <div class="scenario-title" style="margin-bottom:14px;">Справка: правило пересчёта</div>
+    <div class="refnote" style="margin-bottom:10px;">Для каждого символа обновляем диапазон <code>[lo, hi]</code>:</div>
+    <pre class="refcode">'(' → lo++, hi++
+')' → lo--, hi--
+'*' → lo--, hi++  (может быть "(", ")" или пусто — диапазон расширяется в обе стороны)</pre>
+    <div class="refnote" style="margin-bottom:10px;">После каждого символа:</div>
+    <pre class="refcode">if (hi < 0) return false;   // даже лучший вариант уходит в минус — тупик
+lo = max(lo, 0);            // здание без подвала — ниже 0 "провалиться" нельзя</pre>
+    <div class="refnote">В конце строки: валидно ⟺ <code>lo == 0</code> (ноль остаётся среди достижимых этажей).</div>
+  </div>
+</div>
+
+<script>
+const SVGNS = "http://www.w3.org/2000/svg";
+
+const MAXFLOOR = 5;
+const SHAFT_X = 590, SHAFT_W = 60;
+const GROUND_Y = 210, FLOOR_H = 30;
+function floorY(f){ return GROUND_Y - f*FLOOR_H; }
+
+const scenarios = [
+
+{
+  title: "1. Короткая валидная (с clamp)",
+  chars: ["(","*",")"],
+  final: { ok:true, text: 'Ответ: валидно. lo=0 в конце — ноль остаётся достижимым этажом (пример: "*" сыграл за ")").' },
+  steps: [
+    { idx:0, lo:1, hi:1, colors:["c-coral","box","box"],
+      cap:'<b>"("</b> — нажали кнопку "вверх". <span class="formula">lo=0+1=1, hi=0+1=1</span>. Диапазон пока в одну точку — этаж 1 гарантирован.' },
+    { idx:1, lo:0, hi:2, colors:["box","c-coral","box"],
+      cap:'<b>"*"</b> — джокер: мог пойти и вверх, и вниз. <span class="formula">lo=1-1=0, hi=1+1=2</span>. Диапазон расширился: сейчас лифт где-то между этажом 0 и 2.' },
+    { idx:2, lo:-1, hi:1, clampedLo:0, colors:["box","box","c-coral"],
+      cap:'<b>")"</b> — нажали "вниз". <span class="formula">lo=0-1=-1, hi=2-1=1</span>. Но lo=-1 — это "подвал", здания без подвала так low быть не может! Зажимаем: <span class="formula">lo=max(-1,0)=0</span>.' }
+  ]
+},
+
+{
+  title: "2. Длинная валидная (несколько clamp)",
+  chars: ["*","(","*",")",")"],
+  final: { ok:true, text: 'Ответ: валидно. lo=0 в конце — несмотря на несколько "провалов под пол" по пути, каждый раз лифт корректно "застревал" на этаже 0, и ноль остался достижим.' },
+  steps: [
+    { idx:0, lo:-1, hi:1, clampedLo:0, colors:["c-coral","box","box","box","box"],
+      cap:'<b>"*"</b> — джокер сразу с первого этажа. <span class="formula">lo=0-1=-1 → clamp 0</span>, <span class="formula">hi=0+1=1</span>.' },
+    { idx:1, lo:1, hi:2, colors:["box","c-coral","box","box","box"],
+      cap:'<b>"("</b> — вверх. <span class="formula">lo=0+1=1, hi=1+1=2</span>.' },
+    { idx:2, lo:0, hi:3, colors:["box","box","c-coral","box","box"],
+      cap:'<b>"*"</b> — снова джокер, диапазон ещё шире. <span class="formula">lo=1-1=0, hi=2+1=3</span>.' },
+    { idx:3, lo:-1, hi:2, clampedLo:0, colors:["box","box","box","c-coral","box"],
+      cap:'<b>")"</b> — вниз. <span class="formula">lo=0-1=-1 → clamp 0</span>, <span class="formula">hi=3-1=2</span>.' },
+    { idx:4, lo:-1, hi:1, clampedLo:0, colors:["box","box","box","box","c-coral"],
+      cap:'<b>")"</b> — вниз ещё раз. <span class="formula">lo=0-1=-1 → clamp 0</span>, <span class="formula">hi=2-1=1</span>.' }
+  ]
+},
+
+{
+  title: "3. Невалидная — ранний выход (hi < 0)",
+  chars: ["*",")",")"],
+  final: { ok:false, text: 'Ответ: невалидно. hi ушёл в минус на i=2 — даже САМЫЙ лучший вариант толкования "*" не спасает, лифт обязан провалиться под землю. Дальше можно не считать вообще.' },
+  steps: [
+    { idx:0, lo:-1, hi:1, clampedLo:0, colors:["c-coral","box","box"],
+      cap:'<b>"*"</b> — джокер. <span class="formula">lo=0-1=-1 → clamp 0</span>, <span class="formula">hi=0+1=1</span>.' },
+    { idx:1, lo:-1, hi:0, clampedLo:0, colors:["box","c-coral","box"],
+      cap:'<b>")"</b> — вниз. <span class="formula">lo=0-1=-1 → clamp 0</span>, <span class="formula">hi=1-1=0</span>. Диапазон уже совсем узкий: от 0 до 0.' },
+    { idx:2, lo:-1, hi:-1, fail:true, colors:["box","box","c-red"],
+      cap:'<b>")"</b> — вниз ещё раз. <span class="formula">hi=0-1=-1</span>. Стоп! <b>hi &lt; 0</b> — значит ДАЖЕ лучший из возможных вариантов (когда все "*" сыграли максимально в плюс) всё равно уходит в минус. Лифт гарантированно ниже подвала. <span class="formula">return false</span> — сразу, не досчитывая до конца строки.' }
+  ]
+},
+
+{
+  title: "4. Невалидная — дошли до конца, но lo≠0",
+  chars: ["(","(","*"],
+  final: { ok:false, text: 'Ответ: невалидно. Достигли конца строки, hi никогда не уходил в минус — но lo=1≠0 в конце: даже в лучшем случае остаётся минимум 1 непарная "(", ноль недостижим.' },
+  steps: [
+    { idx:0, lo:1, hi:1, colors:["c-coral","box","box"],
+      cap:'<b>"("</b> — вверх. <span class="formula">lo=0+1=1, hi=0+1=1</span>.' },
+    { idx:1, lo:2, hi:2, colors:["box","c-coral","box"],
+      cap:'<b>"("</b> — вверх ещё раз. <span class="formula">lo=1+1=2, hi=1+1=2</span>. Обе скобки открывающие, диапазон пока не расширялся — это точное число.' },
+    { idx:2, lo:1, hi:3, finalCheckFail:true, colors:["box","box","c-red"],
+      cap:'<b>"*"</b> — джокер. <span class="formula">lo=2-1=1, hi=2+1=3</span>. Строка закончилась. Проверяем: <span class="formula">lo=1 ≠ 0</span> → невалидно. Даже если "*" сыграет за ")", останется минимум одна незакрытая "(" — вниз до нуля никак не долететь.' }
+  ]
+}
+
+];
+
+let currentScenario = 0;
+let currentStep = 0;
+let boxCenters = [];
+
+const svg = document.getElementById('svg');
+const tabsEl = document.getElementById('tabs');
+
+function el(tag, attrs){
+  const e = document.createElementNS(SVGNS, tag);
+  for(const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
+function buildTabs(){
+  scenarios.forEach((sc, i) => {
+    const b = document.createElement('div');
+    b.className = 'tab' + (i===0 ? ' active' : '');
+    b.textContent = (i+1) + '';
+    b.title = sc.title;
+    b.onclick = () => selectScenario(i);
+    tabsEl.appendChild(b);
+  });
+}
+
+function selectScenario(i){
+  currentScenario = i;
+  currentStep = 0;
+  document.querySelectorAll('.tab').forEach((t, idx) => t.classList.toggle('active', idx===i));
+  document.getElementById('resultBox').classList.remove('show','good','bad');
+  buildScene();
+  renderStep();
+}
+
+function buildScene(){
+  const sc = scenarios[currentScenario];
+  const n = sc.chars.length;
+  const boxW = 60, gap = 10;
+  const totalW = n*boxW + (n-1)*gap;
+  let startX = 50;
+
+  boxCenters = [];
+  for(let i=0;i<n;i++) boxCenters.push(startX + i*(boxW+gap) + boxW/2);
+
+  svg.innerHTML = '';
+
+  // string boxes
+  for(let i=0;i<n;i++){
+    const cx = boxCenters[i];
+    const x = cx - boxW/2;
+    const g = el('g', {id:'box'+i});
+    const rect = el('rect', {class:'box', x:x, y:40, width:boxW, height:44, rx:8});
+    g.appendChild(rect);
+    const txt = el('text', {class:'charlabel', x:cx, y:63, 'text-anchor':'middle', 'dominant-baseline':'central'});
+    txt.textContent = sc.chars[i];
+    g.appendChild(txt);
+    svg.appendChild(g);
+    const idxLbl = el('text', {class:'idxlabel', x:cx, y:98, 'text-anchor':'middle'});
+    idxLbl.textContent = 'i=' + i;
+    svg.appendChild(idxLbl);
+  }
+
+  // lo row
+  const loLbl = el('text', {class:'rowlabel', x:44, y:127});
+  loLbl.textContent = 'lo:';
+  svg.appendChild(loLbl);
+  for(let i=0;i<n;i++){
+    const cx = boxCenters[i];
+    const g = el('g', {class:'box'});
+    const rect = el('rect', {class:'box', x:cx-boxW/2, y:110, width:boxW, height:32, rx:6});
+    g.appendChild(rect);
+    const txt = el('text', {id:'lo'+i, class:'lohival', x:cx, y:126, 'text-anchor':'middle', 'dominant-baseline':'central'});
+    txt.textContent = '';
+    g.appendChild(txt);
+    svg.appendChild(g);
+  }
+  // hi row
+  const hiLbl = el('text', {class:'rowlabel', x:44, y:167});
+  hiLbl.textContent = 'hi:';
+  svg.appendChild(hiLbl);
+  for(let i=0;i<n;i++){
+    const cx = boxCenters[i];
+    const g = el('g', {class:'box'});
+    const rect = el('rect', {class:'box', x:cx-boxW/2, y:150, width:boxW, height:32, rx:6});
+    g.appendChild(rect);
+    const txt = el('text', {id:'hi'+i, class:'lohival', x:cx, y:166, 'text-anchor':'middle', 'dominant-baseline':'central'});
+    txt.textContent = '';
+    g.appendChild(txt);
+    svg.appendChild(g);
+  }
+
+  // elevator shaft
+  const shaftTop = floorY(MAXFLOOR);
+  const shaftBottom = floorY(-1);
+  // basement red zone (floor -1 to 0)
+  const basement = el('rect', {x:SHAFT_X, y:floorY(0), width:SHAFT_W, height: floorY(-1)-floorY(0), fill:'#3a1f1c', opacity:0.6});
+  svg.appendChild(basement);
+  // shaft outline
+  const outline = el('rect', {x:SHAFT_X, y:shaftTop, width:SHAFT_W, height:shaftBottom-shaftTop, fill:'none', stroke:'#3a3a3d', 'stroke-width':1});
+  svg.appendChild(outline);
+  // floor ticks
+  for(let f=0; f<=MAXFLOOR; f++){
+    const y = floorY(f);
+    const tick = el('line', {x1:SHAFT_X-6, y1:y, x2:SHAFT_X+SHAFT_W, y2:y, stroke:'#3a3a3d', 'stroke-width':0.5});
+    svg.appendChild(tick);
+    const lbl = el('text', {class:'floorlabel', x:SHAFT_X-10, y:y+4, 'text-anchor':'end'});
+    lbl.textContent = f;
+    svg.appendChild(lbl);
+  }
+  // ground line (bold)
+  const ground = el('line', {x1:SHAFT_X-14, y1:floorY(0), x2:SHAFT_X+SHAFT_W, y2:floorY(0), stroke:'#e8e6e1', 'stroke-width':2});
+  svg.appendChild(ground);
+  const groundLbl = el('text', {class:'floorlabel', x:SHAFT_X+SHAFT_W/2, y:floorY(-1)+18, 'text-anchor':'middle', fill:'#b42318'});
+  groundLbl.textContent = 'нет подвала';
+  svg.appendChild(groundLbl);
+
+  // band (reachable range)
+  const band = el('rect', {id:'band', x:SHAFT_X+4, width:SHAFT_W-8, y:0, height:0, fill:'#ef9f27', opacity:0.35, stroke:'#ef9f27', 'stroke-width':1.5});
+  svg.appendChild(band);
+  const bandLabel = el('text', {id:'bandLabel', class:'floorlabel', x:SHAFT_X+SHAFT_W+8, y:0, 'text-anchor':'start'});
+  svg.appendChild(bandLabel);
+
+  document.getElementById('scTitle').textContent = sc.title;
+  document.getElementById('scString').textContent = 's = "' + sc.chars.join('') + '"';
+}
+
+function renderStep(){
+  const sc = scenarios[currentScenario];
+  const s = sc.steps[currentStep];
+  const n = sc.chars.length;
+
+  document.getElementById('capbox').innerHTML = s.cap;
+  document.getElementById('stepInd').textContent = 'Символ ' + (currentStep+1) + ' / ' + sc.steps.length;
+  document.getElementById('prevBtn').disabled = currentStep===0;
+  document.getElementById('nextBtn').disabled = currentStep===sc.steps.length-1;
+
+  for(let i=0;i<n;i++){
+    const g = document.getElementById('box'+i);
+    g.querySelector('rect').setAttribute('class', s.colors[i]);
+  }
+
+  document.getElementById('lo'+s.idx).textContent = (s.clampedLo!==undefined ? s.clampedLo : s.lo);
+  document.getElementById('hi'+s.idx).textContent = s.hi;
+
+  // elevator band
+  const displayLo = s.fail ? -1 : (s.clampedLo!==undefined ? s.clampedLo : s.lo);
+  const displayHi = s.hi;
+  const band = document.getElementById('band');
+  const bandLabel = document.getElementById('bandLabel');
+  const yTop = floorY(displayHi);
+  const yBottom = floorY(displayLo);
+  band.setAttribute('y', yTop);
+  band.setAttribute('height', Math.max(2, yBottom - yTop));
+  band.setAttribute('fill', s.fail ? '#b42318' : (s.finalCheckFail ? '#b42318' : '#ef9f27'));
+  band.setAttribute('stroke', s.fail ? '#b42318' : (s.finalCheckFail ? '#b42318' : '#ef9f27'));
+  bandLabel.setAttribute('y', (yTop+yBottom)/2 + 4);
+  bandLabel.textContent = '[' + displayLo + ', ' + displayHi + ']';
+
+  const resultBox = document.getElementById('resultBox');
+  if(currentStep === sc.steps.length-1){
+    resultBox.innerHTML = '<b>' + sc.final.text + '</b>';
+    resultBox.classList.add('show', sc.final.ok ? 'good' : 'bad');
+    resultBox.classList.remove(sc.final.ok ? 'bad' : 'good');
+  } else {
+    resultBox.classList.remove('show','good','bad');
+  }
+}
+
+document.getElementById('prevBtn').onclick = () => { if(currentStep>0){ currentStep--; renderStep(); } };
+document.getElementById('nextBtn').onclick = () => {
+  const sc = scenarios[currentScenario];
+  if(currentStep < sc.steps.length-1){ currentStep++; renderStep(); }
+};
+
+buildTabs();
+buildScene();
+renderStep();
+</script>
+</body>
+</html>

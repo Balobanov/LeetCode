@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>LC 1301 — Number of Paths with Max Score</title>
+<style>
+  :root {
+    --bg: #1c1c1e; --surface: #262628; --surface2: #2e2e31; --border: #3a3a3d;
+    --text: #e8e6e1; --text-secondary: #9a9a9d; --mono: 'SF Mono', Consolas, monospace;
+    --coral: #d85a30; --coral-bg: #3a2a22;
+    --amber: #ef9f27; --amber-bg: #3a3020;
+    --teal: #1d9e75; --teal-bg: #1e332c;
+    --purple: #7f77dd; --purple-bg: #2a2938;
+    --red: #b42318; --red-bg: #3a1f1c;
+    --neutral-bg: #2e2e31;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px 16px 60px; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
+  h1 { font-size:20px; font-weight:600; text-align:center; margin:0 0 4px; }
+  .subtitle { text-align:center; color:var(--text-secondary); font-size:13px; margin-bottom:24px; }
+  .wrap { max-width:820px; margin:0 auto; }
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:20px; }
+  .tab { padding:8px 14px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text-secondary); font-size:13px; cursor:pointer; }
+  .tab.active { background:var(--surface2); color:var(--text); border-color:var(--amber); }
+  .tab:hover:not(.active) { color:var(--text); }
+  .panel { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:20px; }
+  .scenario-title { font-size:15px; font-weight:600; margin-bottom:4px; }
+  .scenario-string { font-family:var(--mono); color:var(--text-secondary); font-size:13px; margin-bottom:14px; white-space:pre; }
+  svg { display:block; width:100%; height:auto; margin-bottom:4px; }
+  rect.cell { fill:var(--neutral-bg); stroke:var(--border); }
+  rect.c-coral { fill:var(--coral-bg); stroke:var(--coral); stroke-width:2; }
+  rect.c-purple { fill:var(--purple-bg); stroke:var(--purple); stroke-width:2; }
+  rect.c-red { fill:var(--red-bg); stroke:var(--red); }
+  rect.c-done { fill:#25302b; stroke:#3a3a3d; }
+  text.charlabel { font-size:22px; font-weight:700; fill:var(--text); font-family:var(--mono); text-anchor:middle; }
+  text.dpval { font-size:11px; fill:var(--text-secondary); font-family:var(--mono); text-anchor:middle; }
+  .capbox { background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-top:8px; font-size:14px; line-height:1.65; min-height:80px; }
+  .capbox b { color:var(--amber); }
+  .formula { font-family:var(--mono); background:#1a1a1c; color:#7fd0e8; padding:2px 6px; border-radius:4px; font-size:13px; }
+  .legend { font-size:12px; color:var(--text-secondary); margin-top:6px; }
+  .legend span { display:inline-block; margin-right:14px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:middle; }
+  .controls { display:flex; align-items:center; justify-content:space-between; margin-top:14px; }
+  .btn { padding:9px 18px; border-radius:8px; border:1px solid var(--border); background:var(--surface2); color:var(--text); cursor:pointer; font-size:14px; }
+  .btn:disabled { opacity:0.3; cursor:default; }
+  .btn:hover:not(:disabled) { border-color:var(--amber); }
+  .stepind { color:var(--text-secondary); font-size:13px; }
+  .result { margin-top:14px; padding:10px 14px; border-radius:8px; background:var(--surface2); font-size:13px; color:var(--text-secondary); display:none; }
+  .result.show { display:block; }
+  .result b { color:var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>LC 1301 — Number of Paths with Max Score</h1>
+  <div class="subtitle">Grid DP · обход доски от S (низ-право) к E (верх-лево) · dp[r][c] = [макс.сумма, кол-во путей]</div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="panel">
+    <div class="scenario-title" id="scTitle"></div>
+    <div class="scenario-string" id="scString"></div>
+    <svg id="svg" viewBox="0 0 700 380" role="img"></svg>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--amber)"></span>основной вклад (максимум)</span>
+      <span><span class="dot" style="background:var(--purple)"></span>ничья по максимуму (складываем ways)</span>
+      <span><span class="dot" style="background:var(--red)"></span>заблокировано / недостижимо</span>
+    </div>
+    <div class="capbox" id="capbox"></div>
+    <div class="controls">
+      <button class="btn" id="prevBtn">Назад</button>
+      <span class="stepind" id="stepInd"></span>
+      <button class="btn" id="nextBtn">Далее</button>
+    </div>
+    <div class="result" id="resultBox"></div>
+  </div>
+</div>
+
+<script>
+const SVGNS = "http://www.w3.org/2000/svg";
+const CELL = 90, GAP = 10, N = 3;
+const START_X = 205, START_Y = 40;
+
+function cellCenter(r,c){
+  return { x: START_X + c*(CELL+GAP) + CELL/2, y: START_Y + r*(CELL+GAP) + CELL/2 };
+}
+function cellRectPos(r,c){
+  return { x: START_X + c*(CELL+GAP), y: START_Y + r*(CELL+GAP) };
+}
+
+const ORDER = [];
+for(let r=N-1;r>=0;r--) for(let c=N-1;c>=0;c--) ORDER.push([r,c]);
+
+const scenarios = [
+
+{
+  title: "1. Частичный блок — путь есть, ways=1",
+  board: ["E23","X2X","12S"],
+  final: "Ответ: [6, 1]. Единственный путь: S → (2,1) → (1,1) → (0,1) → E, сумма 2+2+2=6.",
+  steps: {
+    "2,2": { type:"base", cap:'<b>(2,2) = S</b> — стартовая клетка. Базовый случай: <span class="formula">dp = [0, 1]</span>.' },
+    "2,1": { type:"normal", dpDisplay:"[2, 1]", from:[{r:2,c:2,role:"main"}],
+      cap:'<b>(2,1) = "2"</b>. Единственный сосед-источник — (2,2)=S=[0,1]. <span class="formula">dp=[0+2,1]=[2,1]</span>.' },
+    "2,0": { type:"normal", dpDisplay:"[3, 1]", from:[{r:2,c:1,role:"main"}],
+      cap:'<b>(2,0) = "1"</b>. Сосед (2,1)=[2,1]. <span class="formula">dp=[2+1,1]=[3,1]</span>.' },
+    "1,2": { type:"blocked", cap:'<b>(1,2) = "X"</b> — заблокировано. <span class="formula">dp=[-1, 0]</span>, независимо от соседей.' },
+    "1,1": { type:"normal", dpDisplay:"[4, 1]", from:[{r:2,c:1,role:"main"},{r:2,c:2,role:"skip"}],
+      cap:'<b>(1,1) = "2"</b>. Соседи: снизу (2,1)=[2,1], диагональ (2,2)=S=[0,1] (сосед справа (1,2) заблокирован). Максимум — 2 от (2,1). <span class="formula">dp=[2+2,1]=[4,1]</span>.' },
+    "1,0": { type:"blocked", cap:'<b>(1,0) = "X"</b> — заблокировано. <span class="formula">dp=[-1, 0]</span>.' },
+    "0,2": { type:"deadend", cap:'<b>(0,2) = "3"</b>. Сосед снизу (1,2) заблокирован, справа и по диагонали — за границей доски. <span class="formula">dp=[-1, 0]</span> — тупиковая ветка.' },
+    "0,1": { type:"normal", dpDisplay:"[6, 1]", from:[{r:1,c:1,role:"main"},{r:0,c:2,role:"skip"}],
+      cap:'<b>(0,1) = "2"</b>. Сосед снизу (1,1)=[4,1] валиден, сосед справа (0,2) недостижим. <span class="formula">dp=[4+2,1]=[6,1]</span>.' },
+    "0,0": { type:"normal", dpDisplay:"[6, 1]", from:[{r:0,c:1,role:"main"},{r:1,c:1,role:"skip"}],
+      cap:'<b>(0,0) = "E"</b> — финиш. Соседи: справа (0,1)=[6,1] и диагональ (1,1)=[4,1] (сосед снизу заблокирован). Максимум 6 от (0,1). <span class="formula">dp=[6+0,1]=[6,1]</span>. Это ответ.' }
+  }
+},
+
+{
+  title: "2. Без блоков — ничья по максимуму",
+  board: ["E23","321","12S"],
+  final: "Ответ: [7, 1]. Путь: S → (2,1) → (1,1) → (1,0) → E, сумма 2+2+3=7.",
+  steps: {
+    "2,2": { type:"base", cap:'<b>(2,2) = S</b>. <span class="formula">dp=[0,1]</span>.' },
+    "2,1": { type:"normal", dpDisplay:"[2, 1]", from:[{r:2,c:2,role:"main"}],
+      cap:'<b>(2,1) = "2"</b>. Единственный сосед — S. <span class="formula">dp=[0+2,1]=[2,1]</span>.' },
+    "2,0": { type:"normal", dpDisplay:"[3, 1]", from:[{r:2,c:1,role:"main"}],
+      cap:'<b>(2,0) = "1"</b>. <span class="formula">dp=[2+1,1]=[3,1]</span>.' },
+    "1,2": { type:"normal", dpDisplay:"[1, 1]", from:[{r:2,c:2,role:"main"}],
+      cap:'<b>(1,2) = "1"</b>. Единственный валидный сосед — диагональ (2,2)=S. <span class="formula">dp=[0+1,1]=[1,1]</span>.' },
+    "1,1": { type:"normal", dpDisplay:"[4, 1]", from:[{r:2,c:1,role:"main"},{r:1,c:2,role:"skip"},{r:2,c:2,role:"skip"}],
+      cap:'<b>(1,1) = "2"</b>. Соседи: снизу (2,1)=[2,1], справа (1,2)=[1,1], диагональ (2,2)=[0,1]. Максимум — 2 от (2,1). <span class="formula">dp=[2+2,1]=[4,1]</span>.' },
+    "1,0": { type:"normal", dpDisplay:"[7, 1]", from:[{r:1,c:1,role:"main"},{r:2,c:0,role:"skip"},{r:2,c:1,role:"skip"}],
+      cap:'<b>(1,0) = "3"</b>. Соседи: снизу (2,0)=[3,1], справа (1,1)=[4,1], диагональ (2,1)=[2,1]. Максимум — 4 от (1,1). <span class="formula">dp=[4+3,1]=[7,1]</span>.' },
+    "0,2": { type:"normal", dpDisplay:"[4, 1]", from:[{r:1,c:2,role:"main"}],
+      cap:'<b>(0,2) = "3"</b>. Единственный валидный сосед — снизу (1,2)=[1,1]. <span class="formula">dp=[1+3,1]=[4,1]</span>.' },
+    "0,1": { type:"tie", dpDisplay:"[6, 2]", from:[{r:1,c:1,role:"tie"},{r:0,c:2,role:"tie"},{r:1,c:2,role:"skip"}],
+      cap:'<b>(0,1) = "2"</b>. Соседи: снизу (1,1)=[4,1], справа (0,2)=[4,1], диагональ (1,2)=[1,1]. <b>Ничья!</b> Максимум 4 достигается ДВУМЯ соседями сразу — складываем ways: 1+1=2. <span class="formula">dp=[4+2, 1+1]=[6,2]</span>.' },
+    "0,0": { type:"normal", dpDisplay:"[7, 1]", from:[{r:1,c:0,role:"main"},{r:0,c:1,role:"skip"},{r:1,c:1,role:"skip"}],
+      cap:'<b>(0,0) = "E"</b>. Соседи: снизу (1,0)=[7,1], справа (0,1)=[6,2], диагональ (1,1)=[4,1]. Максимум — 7 от (1,0), единолично. <span class="formula">dp=[7+0,1]=[7,1]</span>. Ничья на (0,1) "не выжила" — путь через (1,0) оказался длиннее.' }
+  }
+},
+
+{
+  title: "3. Полностью заблокировано — пути нет",
+  board: ["E23","XXX","12S"],
+  final: "Ответ: [0, 0]. Средняя строка полностью заблокирована — S и E разделены стеной.",
+  steps: {
+    "2,2": { type:"base", cap:'<b>(2,2) = S</b>. <span class="formula">dp=[0,1]</span>.' },
+    "2,1": { type:"normal", dpDisplay:"[2, 1]", from:[{r:2,c:2,role:"main"}],
+      cap:'<b>(2,1) = "2"</b>. <span class="formula">dp=[2,1]</span>.' },
+    "2,0": { type:"normal", dpDisplay:"[3, 1]", from:[{r:2,c:1,role:"main"}],
+      cap:'<b>(2,0) = "1"</b>. <span class="formula">dp=[3,1]</span>.' },
+    "1,2": { type:"blocked", cap:'<b>(1,2) = "X"</b> — заблокировано. <span class="formula">dp=[-1,0]</span>.' },
+    "1,1": { type:"blocked", cap:'<b>(1,1) = "X"</b> — заблокировано. <span class="formula">dp=[-1,0]</span>.' },
+    "1,0": { type:"blocked", cap:'<b>(1,0) = "X"</b> — заблокировано. <span class="formula">dp=[-1,0]</span>. Вся средняя строка теперь стена.' },
+    "0,2": { type:"deadend", cap:'<b>(0,2) = "3"</b>. Сосед снизу заблокирован, остальные за границей. <span class="formula">dp=[-1,0]</span>.' },
+    "0,1": { type:"deadend", cap:'<b>(0,1) = "2"</b>. Все соседи заблокированы или недостижимы. <span class="formula">dp=[-1,0]</span>.' },
+    "0,0": { type:"deadend", cap:'<b>(0,0) = "E"</b>. Соседи: снизу заблокирован, справа недостижим, диагональ заблокирован — все три тупик. <span class="formula">dp=[-1,0]</span> → нет ни одного пути. По условию задачи ответ в этом случае — <span class="formula">[0, 0]</span> (не [-1,0]!).' }
+  }
+},
+
+{
+  title: "4. Свой пример — точечный блок в центре",
+  board: ["E45","6X7","89S"],
+  final: "Ответ: [23, 1]. Единственный путь: S → (2,1)=9 → (2,0)=8 → (1,0)=6 → E, сумма 9+8+6=23.",
+  steps: {
+    "2,2": { type:"base", cap:'<b>(2,2) = S</b>. <span class="formula">dp=[0,1]</span>.' },
+    "2,1": { type:"normal", dpDisplay:"[9, 1]", from:[{r:2,c:2,role:"main"}],
+      cap:'<b>(2,1) = "9"</b>. <span class="formula">dp=[0+9,1]=[9,1]</span>.' },
+    "2,0": { type:"normal", dpDisplay:"[17, 1]", from:[{r:2,c:1,role:"main"}],
+      cap:'<b>(2,0) = "8"</b>. <span class="formula">dp=[9+8,1]=[17,1]</span>.' },
+    "1,2": { type:"normal", dpDisplay:"[7, 1]", from:[{r:2,c:2,role:"main"}],
+      cap:'<b>(1,2) = "7"</b>. Единственный валидный сосед — диагональ S. <span class="formula">dp=[0+7,1]=[7,1]</span>.' },
+    "1,1": { type:"blocked", cap:'<b>(1,1) = "X"</b> — заблокировано. <span class="formula">dp=[-1,0]</span>. Этот единственный блок в центре скоро заставит путь искать обход слева.' },
+    "1,0": { type:"normal", dpDisplay:"[23, 1]", from:[{r:2,c:0,role:"main"},{r:1,c:1,role:"skip"},{r:2,c:1,role:"skip"}],
+      cap:'<b>(1,0) = "6"</b>. Соседи: снизу (2,0)=[17,1], справа (1,1) заблокирован, диагональ (2,1)=[9,1]. Максимум — 17 от (2,0). <span class="formula">dp=[17+6,1]=[23,1]</span>.' },
+    "0,2": { type:"normal", dpDisplay:"[12, 1]", from:[{r:1,c:2,role:"main"}],
+      cap:'<b>(0,2) = "5"</b>. Единственный валидный сосед — снизу (1,2)=[7,1]. <span class="formula">dp=[7+5,1]=[12,1]</span>.' },
+    "0,1": { type:"normal", dpDisplay:"[16, 1]", from:[{r:0,c:2,role:"main"},{r:1,c:1,role:"skip"},{r:1,c:2,role:"skip"}],
+      cap:'<b>(0,1) = "4"</b>. Сосед снизу (1,1) заблокирован, справа (0,2)=[12,1], диагональ (1,2)=[7,1]. Максимум — 12 от (0,2). <span class="formula">dp=[12+4,1]=[16,1]</span>.' },
+    "0,0": { type:"normal", dpDisplay:"[23, 1]", from:[{r:1,c:0,role:"main"},{r:0,c:1,role:"skip"},{r:1,c:1,role:"skip"}],
+      cap:'<b>(0,0) = "E"</b>. Соседи: снизу (1,0)=[23,1], справа (0,1)=[16,1], диагональ заблокирован. Максимум — 23 от (1,0). <span class="formula">dp=[23+0,1]=[23,1]</span>. Ответ — единственный путь в обход центрального блока.' }
+  }
+}
+
+];
+
+let currentScenario = 0;
+let currentStepIdx = 0;
+
+const svg = document.getElementById('svg');
+const tabsEl = document.getElementById('tabs');
+
+function el(tag, attrs){
+  const e = document.createElementNS(SVGNS, tag);
+  for(const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
+function buildTabs(){
+  scenarios.forEach((sc, i) => {
+    const b = document.createElement('div');
+    b.className = 'tab' + (i===0 ? ' active' : '');
+    b.textContent = (i+1) + '';
+    b.title = sc.title;
+    b.onclick = () => selectScenario(i);
+    tabsEl.appendChild(b);
+  });
+}
+
+function selectScenario(i){
+  currentScenario = i;
+  currentStepIdx = 0;
+  document.querySelectorAll('.tab').forEach((t, idx) => t.classList.toggle('active', idx===i));
+  document.getElementById('resultBox').classList.remove('show');
+  buildScene();
+  renderStep();
+}
+
+function buildScene(){
+  const sc = scenarios[currentScenario];
+  svg.innerHTML = '';
+
+  const defs = el('defs', {});
+  const marker = el('marker', {id:'arrowhead2', viewBox:'0 0 10 10', refX:8, refY:5, markerWidth:6, markerHeight:6, orient:'auto-start-reverse'});
+  const mpath = el('path', {d:'M2 1L8 5L2 9', fill:'none', stroke:'context-stroke', 'stroke-width':1.5, 'stroke-linecap':'round', 'stroke-linejoin':'round'});
+  marker.appendChild(mpath);
+  defs.appendChild(marker);
+  svg.appendChild(defs);
+
+  const arrowLayer = el('g', {id:'arrowLayer'});
+  svg.appendChild(arrowLayer);
+
+  for(let r=0;r<N;r++){
+    for(let c=0;c<N;c++){
+      const pos = cellRectPos(r,c);
+      const ctr = cellCenter(r,c);
+      const g = el('g', {id:'cell-'+r+'-'+c});
+      const rect = el('rect', {class:'cell', x:pos.x, y:pos.y, width:CELL, height:CELL, rx:10});
+      g.appendChild(rect);
+      const charTxt = el('text', {class:'charlabel', x:ctr.x, y:ctr.y-6, 'dominant-baseline':'central'});
+      charTxt.textContent = sc.board[r][c];
+      g.appendChild(charTxt);
+      const dpTxt = el('text', {id:'dpv-'+r+'-'+c, class:'dpval', x:ctr.x, y:ctr.y+22, 'dominant-baseline':'central'});
+      dpTxt.textContent = '';
+      g.appendChild(dpTxt);
+      svg.appendChild(g);
+    }
+  }
+
+  document.getElementById('scTitle').textContent = sc.title;
+  document.getElementById('scString').textContent = sc.board.join('\n');
+}
+
+function arrowPath(fromR, fromC, toR, toC){
+  const a = cellCenter(fromR, fromC);
+  const b = cellCenter(toR, toC);
+  const dx = b.x-a.x, dy = b.y-a.y;
+  const len = Math.sqrt(dx*dx+dy*dy) || 1;
+  const shrink = 34;
+  const ux = dx/len, uy = dy/len;
+  const x1 = a.x + ux*shrink, y1 = a.y + uy*shrink;
+  const x2 = b.x - ux*shrink, y2 = b.y - uy*shrink;
+  return `M${x1} ${y1} L${x2} ${y2}`;
+}
+
+function renderStep(){
+  const sc = scenarios[currentScenario];
+  const [r,c] = ORDER[currentStepIdx];
+  const key = r+','+c;
+  const step = sc.steps[key];
+
+  document.getElementById('capbox').innerHTML = step.cap;
+  document.getElementById('stepInd').textContent = 'Клетка ' + (currentStepIdx+1) + ' / 9';
+  document.getElementById('prevBtn').disabled = currentStepIdx===0;
+  document.getElementById('nextBtn').disabled = currentStepIdx===8;
+
+  for(let i=0;i<ORDER.length;i++){
+    const [rr,cc] = ORDER[i];
+    const st = sc.steps[rr+','+cc];
+    const rect = document.getElementById('cell-'+rr+'-'+cc).querySelector('rect');
+    if(i > currentStepIdx){
+      rect.setAttribute('class','cell');
+      continue;
+    }
+    let cls;
+    if(i === currentStepIdx){
+      if(st.type==='blocked' || st.type==='deadend') cls = 'cell c-red';
+      else if(st.type==='tie') cls = 'cell c-purple';
+      else cls = 'cell c-coral';
+    } else {
+      cls = (st.type==='blocked' || st.type==='deadend') ? 'cell c-red' : 'cell c-done';
+    }
+    rect.setAttribute('class', cls);
+  }
+
+  const layer = document.getElementById('arrowLayer');
+  layer.innerHTML = '';
+  if(step.from){
+    step.from.forEach(f => {
+      if(f.role==='skip') return;
+      const path = el('path', {
+        d: arrowPath(f.r, f.c, r, c),
+        fill:'none',
+        stroke: f.role==='tie' ? '#7f77dd' : '#ef9f27',
+        'stroke-width': 2,
+        'marker-end':'url(#arrowhead2)'
+      });
+      layer.appendChild(path);
+    });
+  }
+
+  const dpEl = document.getElementById('dpv-'+r+'-'+c);
+  if(step.type==='blocked' || step.type==='deadend') dpEl.textContent = '[-1, 0]';
+  else if(step.type==='base') dpEl.textContent = '[0, 1]';
+  else dpEl.textContent = step.dpDisplay || '';
+
+  const resultBox = document.getElementById('resultBox');
+  if(currentStepIdx === 8){
+    resultBox.innerHTML = '<b>' + sc.final + '</b>';
+    resultBox.classList.add('show');
+  } else {
+    resultBox.classList.remove('show');
+  }
+}
+
+document.getElementById('prevBtn').onclick = () => { if(currentStepIdx>0){ currentStepIdx--; renderStep(); } };
+document.getElementById('nextBtn').onclick = () => { if(currentStepIdx<8){ currentStepIdx++; renderStep(); } };
+
+buildTabs();
+buildScene();
+renderStep();
+</script>
+</body>
+</html>

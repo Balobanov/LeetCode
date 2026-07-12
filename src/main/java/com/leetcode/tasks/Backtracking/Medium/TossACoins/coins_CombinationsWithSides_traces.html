@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Монетки: backtracking — трейсы</title>
+<style>
+  :root {
+    --bg: #1c1c1e;
+    --surface: #262628;
+    --surface2: #2e2e31;
+    --border: #3a3a3d;
+    --text: #e8e6e1;
+    --text-secondary: #9a9a9d;
+    --mono: 'SF Mono', Consolas, monospace;
+
+    --coral: #d85a30;
+    --coral-bg: #3a2a22;
+    --amber: #ef9f27;
+    --amber-bg: #3a3020;
+    --teal: #1d9e75;
+    --teal-bg: #1e332c;
+    --purple: #7f77dd;
+    --purple-bg: #2a2938;
+    --red: #b42318;
+    --neutral-bg: #2e2e31;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 60px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  h1 { font-size: 20px; font-weight: 600; text-align: center; margin: 0 0 4px; }
+  .subtitle { text-align: center; color: var(--text-secondary); font-size: 13px; margin-bottom: 8px; }
+  .analogy {
+    text-align: center; color: var(--text-secondary); font-size: 13px;
+    max-width: 620px; margin: 0 auto 24px; line-height: 1.6;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+
+  .layout { display: flex; gap: 20px; align-items: flex-start; }
+  .panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px;
+    flex: 1 1 auto;
+  }
+  .side-panel { flex: 0 0 260px; }
+
+  .scenario-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .scenario-sub { font-family: var(--mono); color: var(--text-secondary); font-size: 13px; margin-bottom: 14px; }
+
+  .stack-row { display: flex; gap: 8px; flex-wrap: wrap; min-height: 46px; align-items: center; margin-bottom: 6px; }
+  .coin-chip {
+    font-family: var(--mono); font-size: 15px; font-weight: 600;
+    padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--neutral-bg); color: var(--text);
+  }
+  .coin-chip.head { border-color: var(--coral); background: var(--coral-bg); }
+  .coin-chip.tail { border-color: var(--amber); background: var(--amber-bg); }
+  .empty-stack { color: var(--text-secondary); font-size: 13px; font-style: italic; }
+
+  .rowlabel { color: var(--text-secondary); font-size: 12px; margin-bottom: 4px; }
+
+  .capbox {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; margin-top: 14px; font-size: 14px; line-height: 1.65; min-height: 90px;
+  }
+  .capbox b { color: var(--amber); }
+  .formula { font-family: var(--mono); background: #1a1a1c; color: #7fd0e8; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+
+  .controls { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+  .btn { padding: 9px 18px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); cursor: pointer; font-size: 14px; }
+  .btn:disabled { opacity: 0.3; cursor: default; }
+  .btn:hover:not(:disabled) { border-color: var(--amber); }
+  .stepind { color: var(--text-secondary); font-size: 13px; }
+
+  .result-title { font-size: 13px; color: var(--text-secondary); margin-bottom: 10px; }
+  .result-list { display: flex; flex-direction: column; gap: 4px; max-height: 480px; overflow-y: auto; }
+  .result-item {
+    font-family: var(--mono); font-size: 12.5px; color: var(--text-secondary);
+    padding: 5px 8px; border-radius: 6px; border: 1px solid transparent;
+  }
+  .result-item.active { color: var(--text); background: var(--amber-bg); border-color: var(--amber); }
+  .result-item.done { color: var(--text); }
+
+  code {
+    font-family: var(--mono); background: #1a1a1c; color: #7fd0e8; padding: 1px 5px; border-radius: 4px; font-size: 13px;
+  }
+  .refcode {
+    font-family: var(--mono); background: #1a1a1c; color: #7fd0e8; padding: 10px 14px; border-radius: 8px;
+    font-size: 13px; margin: 0 0 6px; overflow-x: auto; white-space: pre;
+  }
+  .refnote { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+
+  @media (max-width: 720px) {
+    .layout { flex-direction: column; }
+    .side-panel { flex: 1 1 auto; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Монетки: все комбинации — трейс backtracking</h1>
+  <div class="subtitle">n = 2 монеты (номиналы 0 и 1) · орёл / решка · порядок важен · без повторов</div>
+  <div class="analogy">
+    Аналогия: стол с монетами. Берёшь монету, кладёшь орлом или решкой вверх в ряд перед собой,
+    фотографируешь текущий ряд (это <code>result.add(copy(seen))</code>), потом либо добавляешь
+    следующую монету, либо убираешь последнюю и пробуешь другую сторону / другую монету (backtrack).
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <div class="scenario-title">Текущий стек <code>seen</code></div>
+      <div class="scenario-sub">Монеты доступны: (0), (1) — каждая используется максимум один раз за ветку</div>
+
+      <div class="rowlabel">seen (стек, порядок = порядок добавления):</div>
+      <div class="stack-row" id="stackRow"></div>
+
+      <div class="capbox" id="capbox"></div>
+
+      <div class="controls">
+        <button class="btn" id="prevBtn">Назад</button>
+        <span class="stepind" id="stepInd"></span>
+        <button class="btn" id="nextBtn">Далее</button>
+      </div>
+    </div>
+
+    <div class="panel side-panel">
+      <div class="result-title">result (накопленные комбинации)</div>
+      <div class="result-list" id="resultList"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:20px;">
+    <div class="scenario-title" style="margin-bottom:14px;">Справка: псевдокод</div>
+    <pre class="refcode">backtracking(coins, seen, result):
+    if seen не пуст:
+        result.add(copy(seen))
+
+    for coin in coins:
+        if coin уже в seen (по denomination):
+            continue
+
+        seen.add(coin as HEAD)
+        backtracking(coins, seen, result)
+        seen.removeLast()
+
+        seen.add(coin as TAIL)
+        backtracking(coins, seen, result)
+        seen.removeLast()</pre>
+    <div class="refnote">
+      Ключевой момент: <code>equals()</code> монеты сравнивает только <code>denomination</code> —
+      поэтому <code>seen.contains(coin)</code> работает как проверка "эта монета (любой стороной)
+      уже участвует", независимо от того, орёл там сейчас или решка.
+    </div>
+  </div>
+</div>
+
+<script>
+// Полный трейс для n=2 (номиналы 0 и 1), построенный вручную по логике backtracking.
+// Каждый шаг: стек seen в этот момент, что происходит (добавление/удаление/сохранение),
+// и снимок result на этот момент (список строк, последняя добавленная подсвечивается).
+
+function chip(coin){
+  if(!coin) return null;
+  return { den: coin[0], side: coin[1] }; // side: 'H' or 'T'
+}
+
+function fmtCoin(c){
+  return '(' + c.den + ', ' + (c.side==='H' ? 'Head' : 'Tail') + ')';
+}
+
+function fmtList(list){
+  return '[' + list.map(fmtCoin).join(', ') + ']';
+}
+
+const steps = [];
+let result = [];
+
+function pushStep(stackSnapshot, cap, resultSnapshot, highlightIdx){
+  steps.push({
+    stack: stackSnapshot.map(c => ({...c})),
+    cap: cap,
+    result: resultSnapshot.slice(),
+    highlight: highlightIdx
+  });
+}
+
+// Ручная симуляция backtracking(coins=[0,1], seen=[], result=[])
+// вызывается как: backtracking(coins, seen=[])
+let seen = [];
+let res = [];
+
+function snapAdd(coinDen, side, capText){
+  seen.push({den: coinDen, side: side});
+  if(seen.length > 0){
+    res.push(fmtList(seen));
+  }
+  pushStep(seen, capText, res, res.length-1);
+}
+
+function snapRemove(capText){
+  seen.pop();
+  pushStep(seen, capText, res, -1);
+}
+
+// --- top level call: backtracking(coins=[0,1], seen=[]) ---
+pushStep(seen, '<b>Старт</b>: seen пуст, coins = [0, 1]. Так как seen пуст — <span class="formula">result.add(...)</span> не вызывается на этом шаге.', res, -1);
+
+// coin = 0
+// HEAD branch
+snapAdd(0, 'H', '<b>coin = 0</b>, не в seen. Ветка HEAD: <span class="formula">seen.add((0,Head))</span> → seen = [(0,Head)]. seen непуст → <span class="formula">result.add([(0,Head)])</span>.');
+
+// recurse: backtracking(coins, seen=[(0,H)])
+//   coin=0 -> already in seen -> skip
+//   coin=1 -> not in seen
+snapAdd(1, 'H', '<b>Рекурсия глубже</b>. coin=0 уже в seen → пропуск. coin=1, не в seen. Ветка HEAD: <span class="formula">seen.add((1,Head))</span> → seen=[(0,Head),(1,Head)] → <span class="formula">result.add(...)</span>.');
+
+//     recurse: backtracking(seen=[(0,H),(1,H)]) -> both coins used -> loop empty, just returns (no new push, nothing to iterate)
+pushStep(seen, '<b>Рекурсия ещё глубже</b>: seen=[(0,Head),(1,Head)] — обе монеты уже использованы. Цикл по coins ничего не находит (обе в seen) → просто <span class="formula">return</span>.', res, -1);
+
+snapRemove('<b>Backtrack</b>: возвращаемся из рекурсии по (1,Head). <span class="formula">seen.removeLast()</span> → seen=[(0,Head)].');
+
+// coin=1 TAIL branch (still inside coin=0,HEAD recursion)
+snapAdd(1, 'T', '<b>Тот же уровень</b> (внутри ветки coin=0/Head): пробуем TAIL для coin=1. <span class="formula">seen.add((1,Tail))</span> → seen=[(0,Head),(1,Tail)] → <span class="formula">result.add(...)</span>.');
+
+pushStep(seen, '<b>Рекурсия глубже</b>: обе монеты использованы → цикл пуст → <span class="formula">return</span>.', res, -1);
+
+snapRemove('<b>Backtrack</b>: <span class="formula">seen.removeLast()</span> → seen=[(0,Head)]. Цикл по coins для этого уровня закончен (coin=0 пропущен, coin=1 испробован оба раза) → выходим из этого вызова.');
+
+snapRemove('<b>Backtrack на верхний уровень</b>: возвращаемся из ветки coin=0/Head целиком. <span class="formula">seen.removeLast()</span> → seen=[].');
+
+// coin=0 TAIL branch
+snapAdd(0, 'T', '<b>Верхний уровень</b>, coin=0: пробуем TAIL. <span class="formula">seen.add((0,Tail))</span> → seen=[(0,Tail)] → <span class="formula">result.add(...)</span>.');
+
+snapAdd(1, 'H', '<b>Рекурсия глубже</b>: coin=0 в seen → пропуск. coin=1, не в seen, ветка HEAD. <span class="formula">seen.add((1,Head))</span> → seen=[(0,Tail),(1,Head)] → <span class="formula">result.add(...)</span>.');
+
+pushStep(seen, '<b>Рекурсия ещё глубже</b>: обе монеты использованы → цикл пуст → <span class="formula">return</span>.', res, -1);
+
+snapRemove('<b>Backtrack</b>: <span class="formula">seen.removeLast()</span> → seen=[(0,Tail)].');
+
+snapAdd(1, 'T', '<b>Тот же уровень</b>: пробуем TAIL для coin=1. <span class="formula">seen.add((1,Tail))</span> → seen=[(0,Tail),(1,Tail)] → <span class="formula">result.add(...)</span>.');
+
+pushStep(seen, '<b>Рекурсия глубже</b>: обе монеты использованы → цикл пуст → <span class="formula">return</span>.', res, -1);
+
+snapRemove('<b>Backtrack</b>: <span class="formula">seen.removeLast()</span> → seen=[(0,Tail)]. Цикл по coins для этого уровня закончен.');
+
+snapRemove('<b>Backtrack на верхний уровень</b>: <span class="formula">seen.removeLast()</span> → seen=[]. Ветка coin=0 (обе стороны) полностью пройдена.');
+
+// coin = 1 at top level
+// HEAD branch
+snapAdd(1, 'H', '<b>Верхний уровень</b>, coin=1 (coin=0 уже пройден выше): ветка HEAD. <span class="formula">seen.add((1,Head))</span> → seen=[(1,Head)] → <span class="formula">result.add(...)</span>.');
+
+snapAdd(0, 'H', '<b>Рекурсия глубже</b>: coin=1 в seen → пропуск. coin=0, не в seen, ветка HEAD. <span class="formula">seen.add((0,Head))</span> → seen=[(1,Head),(0,Head)] → <span class="formula">result.add(...)</span>.');
+
+pushStep(seen, '<b>Рекурсия ещё глубже</b>: обе монеты использованы → цикл пуст → <span class="formula">return</span>.', res, -1);
+
+snapRemove('<b>Backtrack</b>: <span class="formula">seen.removeLast()</span> → seen=[(1,Head)].');
+
+snapAdd(0, 'T', '<b>Тот же уровень</b>: пробуем TAIL для coin=0. <span class="formula">seen.add((0,Tail))</span> → seen=[(1,Head),(0,Tail)] → <span class="formula">result.add(...)</span>.');
+
+pushStep(seen, '<b>Рекурсия глубже</b>: обе монеты использованы → цикл пуст → <span class="formula">return</span>.', res, -1);
+
+snapRemove('<b>Backtrack</b>: <span class="formula">seen.removeLast()</span> → seen=[(1,Head)]. Цикл для этого уровня закончен.');
+
+snapRemove('<b>Backtrack на верхний уровень</b>: <span class="formula">seen.removeLast()</span> → seen=[]. Ветка coin=1/Head полностью пройдена.');
+
+// coin=1 TAIL branch
+snapAdd(1, 'T', '<b>Верхний уровень</b>, coin=1: пробуем TAIL. <span class="formula">seen.add((1,Tail))</span> → seen=[(1,Tail)] → <span class="formula">result.add(...)</span>.');
+
+snapAdd(0, 'H', '<b>Рекурсия глубже</b>: coin=1 в seen → пропуск. coin=0, не в seen, ветка HEAD. <span class="formula">seen.add((0,Head))</span> → seen=[(1,Tail),(0,Head)] → <span class="formula">result.add(...)</span>.');
+
+pushStep(seen, '<b>Рекурсия ещё глубже</b>: обе монеты использованы → цикл пуст → <span class="formula">return</span>.', res, -1);
+
+snapRemove('<b>Backtrack</b>: <span class="formula">seen.removeLast()</span> → seen=[(1,Tail)].');
+
+snapAdd(0, 'T', '<b>Тот же уровень</b>: пробуем TAIL для coin=0. <span class="formula">seen.add((0,Tail))</span> → seen=[(1,Tail),(0,Tail)] → <span class="formula">result.add(...)</span>.');
+
+pushStep(seen, '<b>Рекурсия глубже</b>: обе монеты использованы → цикл пуст → <span class="formula">return</span>.', res, -1);
+
+snapRemove('<b>Backtrack</b>: <span class="formula">seen.removeLast()</span> → seen=[(1,Tail)]. Цикл для этого уровня закончен.');
+
+snapRemove('<b>Финальный backtrack</b>: <span class="formula">seen.removeLast()</span> → seen=[]. Ветка coin=1/Tail полностью пройдена. Цикл на верхнем уровне закончен (coin=0 и coin=1 оба испробованы обеими сторонами) → <span class="formula">return</span> из корневого вызова.');
+
+pushStep([], '<b>Готово.</b> Итого в result — ' + res.length + ' комбинаций. Это совпадает с формулой: для n=2, Total = Σ P(2,k)·2^k = 4 + 8 = <b>12</b>.', res, -1);
+
+// ---------- render ----------
+let currentStep = 0;
+
+function renderStep(){
+  const s = steps[currentStep];
+
+  const stackRow = document.getElementById('stackRow');
+  stackRow.innerHTML = '';
+  if(s.stack.length === 0){
+    const e = document.createElement('div');
+    e.className = 'empty-stack';
+    e.textContent = 'seen = [] (пусто)';
+    stackRow.appendChild(e);
+  } else {
+    s.stack.forEach(c => {
+      const chipEl = document.createElement('div');
+      chipEl.className = 'coin-chip ' + (c.side==='H' ? 'head' : 'tail');
+      chipEl.textContent = '(' + c.den + ', ' + (c.side==='H'?'Head':'Tail') + ')';
+      stackRow.appendChild(chipEl);
+    });
+  }
+
+  document.getElementById('capbox').innerHTML = s.cap;
+  document.getElementById('stepInd').textContent = 'Шаг ' + (currentStep+1) + ' / ' + steps.length;
+  document.getElementById('prevBtn').disabled = currentStep===0;
+  document.getElementById('nextBtn').disabled = currentStep===steps.length-1;
+
+  const resultList = document.getElementById('resultList');
+  resultList.innerHTML = '';
+  if(s.result.length === 0){
+    const e = document.createElement('div');
+    e.className = 'empty-stack';
+    e.textContent = 'пока пусто';
+    resultList.appendChild(e);
+  } else {
+    s.result.forEach((r, idx) => {
+      const item = document.createElement('div');
+      item.className = 'result-item ' + (idx === s.highlight ? 'active' : 'done');
+      item.textContent = (idx+1) + '. ' + r;
+      resultList.appendChild(item);
+    });
+    // auto-scroll to highlighted item
+    if(s.highlight >= 0){
+      const items = resultList.children;
+      if(items[s.highlight]) items[s.highlight].scrollIntoView({block:'nearest'});
+    }
+  }
+}
+
+document.getElementById('prevBtn').onclick = () => { if(currentStep>0){ currentStep--; renderStep(); } };
+document.getElementById('nextBtn').onclick = () => { if(currentStep<steps.length-1){ currentStep++; renderStep(); } };
+
+renderStep();
+</script>
+</body>
+</html>
