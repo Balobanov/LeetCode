@@ -1,4 +1,4 @@
-package com.leetcode.tasks.common.LongestPalindromicSubstring;
+package com.leetcode.tasks.DynamicProgramming.Medium.LongestPalindromicSubstring;
 
 /**
  * LeetCode #5. Longest Palindromic Substring.

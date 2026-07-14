@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>LC 53 — Maximum Subarray (Divide & Conquer): трейс</title>
+<style>
+  :root {
+    --bg: #1c1c1e;
+    --surface: #262628;
+    --surface2: #2e2e31;
+    --border: #3a3a3d;
+    --text: #e8e6e1;
+    --text-secondary: #9a9a9d;
+    --mono: 'SF Mono', Consolas, monospace;
+
+    --coral: #d85a30;
+    --amber: #ef9f27;
+    --teal: #1d9e75;
+    --purple: #7f77dd;
+    --blue: #4fa3d1;
+    --red: #b42318;
+    --neutral-bg: #2e2e31;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 60px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  h1 { font-size: 20px; font-weight: 600; text-align: center; margin: 0 0 4px; }
+  .subtitle { text-align: center; color: var(--text-secondary); font-size: 13px; margin-bottom: 20px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 20px; }
+  .tab { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); font-size: 13px; cursor: pointer; }
+  .tab.active { background: var(--surface2); color: var(--text); border-color: var(--amber); }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  .scenario-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .scenario-string { font-family: var(--mono); color: var(--text-secondary); font-size: 13px; margin-bottom: 6px; }
+  .path { font-family: var(--mono); color: var(--text-secondary); font-size: 12px; margin-bottom: 14px; }
+  .path b { color: var(--amber); }
+
+  svg { display: block; width: 100%; height: auto; margin-bottom: 4px; }
+
+  rect.box { fill: var(--neutral-bg); stroke: var(--border); }
+  text.charlabel { font-size: 19px; font-weight: 600; fill: var(--text); font-family: var(--mono); text-anchor: middle; }
+  text.idxlabel { font-size: 11px; fill: var(--text-secondary); text-anchor: middle; }
+  text.midlabel { font-size: 11px; fill: var(--amber); text-anchor: middle; }
+  text.bracketlabel { font-size: 12px; font-weight: 600; font-family: var(--mono); text-anchor: middle; }
+
+  .legend { font-size: 12px; color: var(--text-secondary); margin-top: 10px; }
+  .legend span { display: inline-block; margin-right: 16px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+
+  .capbox {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; margin-top: 10px; font-size: 14px; line-height: 1.65; min-height: 90px;
+  }
+  .capbox b { color: var(--amber); }
+  .formula { font-family: var(--mono); background: #1a1a1c; color: #7fd0e8; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+
+  .controls { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+  .btn { padding: 9px 18px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); cursor: pointer; font-size: 14px; }
+  .btn:disabled { opacity: 0.3; cursor: default; }
+  .btn:hover:not(:disabled) { border-color: var(--amber); }
+  .stepind { color: var(--text-secondary); font-size: 13px; }
+
+  .result { margin-top: 14px; padding: 10px 14px; border-radius: 8px; background: var(--surface2); font-size: 13px; color: var(--text-secondary); display: none; }
+  .result.show { display: block; }
+  .result b { color: var(--teal); }
+
+  code { font-family: var(--mono); background: #1a1a1c; color: #7fd0e8; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .refcode { font-family: var(--mono); background: #1a1a1c; color: #7fd0e8; padding: 10px 14px; border-radius: 8px; font-size: 14px; margin: 0 0 6px; overflow-x: auto; white-space: pre; }
+  .refnote { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>LC 53 — Maximum Subarray (Divide &amp; Conquer)</h1>
+  <div class="subtitle">Полная рекурсия по шагам: split → base → combine (maxSuffix + maxPrefix = crossMax)</div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="panel">
+    <div class="scenario-title" id="scTitle"></div>
+    <div class="scenario-string" id="scString"></div>
+    <div class="path" id="pathLine"></div>
+    <svg id="svg" viewBox="0 0 700 260" role="img"></svg>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--amber)"></span>split (делим)</span>
+      <span><span class="dot" style="background:var(--teal)"></span>base case</span>
+      <span><span class="dot" style="background:var(--coral)"></span>combine (текущий уровень)</span>
+      <span><span class="dot" style="background:var(--purple)"></span>combine: левая половина</span>
+      <span><span class="dot" style="background:var(--blue)"></span>combine: правая половина</span>
+    </div>
+    <div class="capbox" id="capbox"></div>
+    <div class="controls">
+      <button class="btn" id="prevBtn">Назад</button>
+      <span class="stepind" id="stepInd"></span>
+      <button class="btn" id="nextBtn">Далее</button>
+    </div>
+    <div class="result" id="resultBox"></div>
+  </div>
+
+  <div class="panel" style="margin-top:20px;">
+    <div style="font-size:15px; font-weight:600; margin-bottom:14px;">Справка: формулы</div>
+
+    <div class="refnote" style="margin-bottom:6px;"><b>Рекурсия:</b></div>
+    <pre class="refcode">solve(arr):
+    если arr.length == 1 → return arr[0]        // base case
+
+    mid = arr.length / 2                          // целочисленное деление!
+    left  = arr[0 .. mid)
+    right = arr[mid .. end)
+
+    leftMax  = solve(left)                       // рекурсия
+    rightMax = solve(right)                      // рекурсия
+    crossMax = maxSuffixSum(left) + maxPrefixSum(right)   // без рекурсии
+
+    return max(leftMax, rightMax, crossMax)</pre>
+
+    <div class="refnote" style="margin-bottom:10px;"><b>Важно про нечётную длину:</b> <code>mid = length/2</code> в Java округляется вниз, поэтому при нечётной длине правая половина всегда получает на один элемент больше левой (например при length=9 → left=4, right=5; при length=5 → left=2, right=3; при length=3 → left=1, right=2). Обе половины рекурсивно продолжают делиться по тому же правилу, пока не дойдут до длины 1.</div>
+
+    <div class="refnote" style="margin:14px 0 6px;"><b>maxSuffixSum</b> — лучшая сумма "хвоста", обязательно доходящего до последнего элемента left. Идём справа налево, копим сумму, берём максимум из накопленного:</div>
+    <pre class="refcode">maxSuffixSum(arr):
+    sum = 0; best = -infinity
+    for i from arr.length-1 downTo 0:
+        sum += arr[i]
+        best = max(best, sum)
+    return best</pre>
+
+    <div class="refnote" style="margin:14px 0 6px;"><b>maxPrefixSum</b> — лучшая сумма "головы", обязательно начинающейся с первого элемента right. Идём слева направо:</div>
+    <pre class="refcode">maxPrefixSum(arr):
+    sum = 0; best = -infinity
+    for i from 0 to arr.length-1:
+        sum += arr[i]
+        best = max(best, sum)
+    return best</pre>
+
+    <div class="refnote">Почему нужен именно crossMax: лучший подмассив может начинаться внутри left и заканчиваться внутри right — тогда рекурсия по left и по right отдельно его никогда не найдёт, только сумма suffix(left) + prefix(right) закрывает этот случай.</div>
+  </div>
+</div>
+
+<script>
+const SVGNS = "http://www.w3.org/2000/svg";
+
+function rangeKey(lo,hi){ return lo+','+hi; }
+
+// ============ SCENARIO 1: 6 элементов ============
+const scenario1 = {
+  title: "1. Малый пример (6 элементов, чётная длина)",
+  arr: [2, -5, 3, 4, -1, 6],
+  boxW: 80, gap: 10,
+  levelBySize: {1:0, 2:1, 3:2, 6:3},
+  finalText: '<b>Ответ: 12.</b> Максимальный подмассив [3,4,-1,6] (индексы 2..5) пересекает границу деления между left=[2,-5,3] и right=[4,-1,6] — поэтому найти его можно было только через crossMax, а не рекурсией по отдельным половинам.',
+  steps: [
+    { id:1, phase:'split', range:[0,6], mid:3,
+      path:'[0,6)',
+      cap:'<b>solve(arr[0..6))</b> — весь массив <span class="formula">[2,-5,3,4,-1,6]</span>. Длина 6 &gt; 1, поэтому делим пополам: <span class="formula">mid=3</span>. left = arr[0..3) = [2,-5,3], right = arr[3..6) = [4,-1,6]. Сначала рекурсивно решаем left, потом right, потом считаем crossMax.' },
+    { id:2, phase:'split', range:[0,3], mid:1,
+      path:'[0,6) → [0,3)',
+      cap:'<b>solve(arr[0..3))</b> = [2,-5,3]. Длина 3 &gt; 1 → делим: <span class="formula">mid=1</span> (абсолютный индекс 1). left=[2] (arr[0..1)), right=[-5,3] (arr[1..3)).' },
+    { id:3, phase:'base', range:[0,1], value:2,
+      path:'[0,6) → [0,3) → [0,1)',
+      cap:'<b>solve(arr[0..1))</b> = [2]. Длина 1 → <b>base case</b>. Возвращаем сам элемент: <span class="formula">return 2</span>.' },
+    { id:4, phase:'split', range:[1,3], mid:2,
+      path:'[0,6) → [0,3) → [1,3)',
+      cap:'<b>solve(arr[1..3))</b> = [-5,3]. Длина 2 &gt; 1 → делим: <span class="formula">mid=2</span> (абсолютный индекс). left=[-5] (arr[1..2)), right=[3] (arr[2..3)).' },
+    { id:5, phase:'base', range:[1,2], value:-5,
+      path:'[0,6) → [0,3) → [1,3) → [1,2)',
+      cap:'<b>solve(arr[1..2))</b> = [-5]. Base case → <span class="formula">return -5</span>.' },
+    { id:6, phase:'base', range:[2,3], value:3,
+      path:'[0,6) → [0,3) → [1,3) → [2,3)',
+      cap:'<b>solve(arr[2..3))</b> = [3]. Base case → <span class="formula">return 3</span>.' },
+    { id:7, phase:'combine', range:[1,3], leftRange:[1,2], rightRange:[2,3], leftMax:-5, rightMax:3, suffix:-5, prefix:3, cross:-2, result:3,
+      path:'[0,6) → [0,3) → [1,3)',
+      cap:'<b>Собираем solve(arr[1..3))</b> = [-5,3]. leftMax=-5, rightMax=3 (из предыдущих шагов). crossMax: maxSuffix([-5])=-5 (один элемент), maxPrefix([3])=3 (один элемент). <span class="formula">cross = -5+3 = -2</span>. <span class="formula">return max(-5, 3, -2) = 3</span>.' },
+    { id:8, phase:'combine', range:[0,3], leftRange:[0,1], rightRange:[1,3], leftMax:2, rightMax:3, suffix:2, prefix:-2, cross:0, result:3,
+      path:'[0,6) → [0,3)',
+      cap:'<b>Собираем solve(arr[0..3))</b> = [2,-5,3]. leftMax=2, rightMax=3. crossMax: maxSuffix(left=[2])=2 (тривиально). maxPrefix(right=[-5,3]) слева направо: sum=-5,max=-5; +3 → sum=-2, max=max(-5,-2)=-2. <span class="formula">prefix=-2</span>. <span class="formula">cross = 2+(-2) = 0</span>. <span class="formula">return max(2, 3, 0) = 3</span>.' },
+    { id:9, phase:'split', range:[3,6], mid:4,
+      path:'[0,6) → [3,6)',
+      cap:'<b>solve(arr[3..6))</b> = [4,-1,6]. Длина 3 &gt; 1 → делим: <span class="formula">mid=4</span>. left=[4] (arr[3..4)), right=[-1,6] (arr[4..6)).' },
+    { id:10, phase:'base', range:[3,4], value:4,
+      path:'[0,6) → [3,6) → [3,4)',
+      cap:'<b>solve(arr[3..4))</b> = [4]. Base case → <span class="formula">return 4</span>.' },
+    { id:11, phase:'split', range:[4,6], mid:5,
+      path:'[0,6) → [3,6) → [4,6)',
+      cap:'<b>solve(arr[4..6))</b> = [-1,6]. Длина 2 &gt; 1 → делим: <span class="formula">mid=5</span>. left=[-1] (arr[4..5)), right=[6] (arr[5..6)).' },
+    { id:12, phase:'base', range:[4,5], value:-1,
+      path:'[0,6) → [3,6) → [4,6) → [4,5)',
+      cap:'<b>solve(arr[4..5))</b> = [-1]. Base case → <span class="formula">return -1</span>.' },
+    { id:13, phase:'base', range:[5,6], value:6,
+      path:'[0,6) → [3,6) → [4,6) → [5,6)',
+      cap:'<b>solve(arr[5..6))</b> = [6]. Base case → <span class="formula">return 6</span>.' },
+    { id:14, phase:'combine', range:[4,6], leftRange:[4,5], rightRange:[5,6], leftMax:-1, rightMax:6, suffix:-1, prefix:6, cross:5, result:6,
+      path:'[0,6) → [3,6) → [4,6)',
+      cap:'<b>Собираем solve(arr[4..6))</b> = [-1,6]. leftMax=-1, rightMax=6. crossMax: maxSuffix([-1])=-1, maxPrefix([6])=6. <span class="formula">cross = -1+6 = 5</span>. <span class="formula">return max(-1, 6, 5) = 6</span>.' },
+    { id:15, phase:'combine', range:[3,6], leftRange:[3,4], rightRange:[4,6], leftMax:4, rightMax:6, suffix:4, prefix:5, cross:9, result:9,
+      path:'[0,6) → [3,6)',
+      cap:'<b>Собираем solve(arr[3..6))</b> = [4,-1,6]. leftMax=4, rightMax=6. crossMax: maxSuffix(left=[4])=4 (тривиально). maxPrefix(right=[-1,6]): sum=-1,max=-1; +6 → sum=5, max=max(-1,5)=5. <span class="formula">prefix=5</span>. <span class="formula">cross = 4+5 = 9</span>. <span class="formula">return max(4, 6, 9) = 9</span>.' },
+    { id:16, phase:'combine', range:[0,6], leftRange:[0,3], rightRange:[3,6], leftMax:3, rightMax:9, suffix:3, prefix:9, cross:12, result:12, final:true,
+      path:'[0,6)',
+      cap:'<b>Финальная сборка solve(arr[0..6))</b>. leftMax=3 (для [2,-5,3]), rightMax=9 (для [4,-1,6]). crossMax: maxSuffix(left=[2,-5,3]) справа налево: idx2=3→sum=3,max=3; idx1=-5→sum=-2,max=3(не обновился); idx0=2→sum=0,max=3(не обновился). <span class="formula">suffix=3</span>. maxPrefix(right=[4,-1,6]) слева направо: idx3=4→sum=4,max=4; idx4=-1→sum=3,max=4(не обновился); idx5=6→sum=9,max=9(обновился!). <span class="formula">prefix=9</span>. <span class="formula">cross = 3+9 = 12</span>. <span class="formula">return max(3, 9, 12) = 12</span>. Подмассив [3,4,-1,6] пересекает границу деления — поэтому нашёлся только через crossMax.' }
+  ]
+};
+
+// ============ SCENARIO 2: 9 элементов, нечётная длина, неравные половины ============
+const scenario2 = {
+  title: "2. Большой пример (9 элементов, нечётная длина)",
+  arr: [-2, 1, -3, 4, -1, 2, 1, -5, 4],
+  boxW: 62, gap: 8,
+  levelBySize: {1:0, 2:1, 3:2, 4:3, 5:4, 9:5},
+  finalText: '<b>Ответ: 6.</b> Классический пример LeetCode: подмассив [4,-1,2,1] (индексы 3..6). Здесь при делении нечётного количества элементов правая половина всегда получает на один элемент больше левой (mid = length/2 округляется вниз) — это видно на уровнях [0,9)→[4,9) (5 против 4) и [6,9)→[7,9) (после единичной базы [6,7)).',
+  steps: [
+    { id:1, phase:'split', range:[0,9], mid:4,
+      path:'[0,9)',
+      cap:'<b>solve(arr[0..9))</b> — весь массив <span class="formula">[-2,1,-3,4,-1,2,1,-5,4]</span> (9 элементов, нечётная длина). <span class="formula">mid=9/2=4</span> (целочисленное деление). left = arr[0..4) = [-2,1,-3,4] (4 элемента), right = arr[4..9) = [-1,2,1,-5,4] (5 элементов) — половины НЕ равны, у right на один элемент больше.' },
+    { id:2, phase:'split', range:[0,4], mid:2,
+      path:'[0,9) → [0,4)',
+      cap:'<b>solve(arr[0..4))</b> = [-2,1,-3,4]. Длина 4 → делим: <span class="formula">mid=2</span>. left=[-2,1] (arr[0..2)), right=[-3,4] (arr[2..4)).' },
+    { id:3, phase:'split', range:[0,2], mid:1,
+      path:'[0,9) → [0,4) → [0,2)',
+      cap:'<b>solve(arr[0..2))</b> = [-2,1]. Длина 2 → делим: <span class="formula">mid=1</span>. left=[-2] (arr[0..1)), right=[1] (arr[1..2)).' },
+    { id:4, phase:'base', range:[0,1], value:-2,
+      path:'[0,9) → [0,4) → [0,2) → [0,1)',
+      cap:'<b>solve(arr[0..1))</b> = [-2]. Base case → <span class="formula">return -2</span>.' },
+    { id:5, phase:'base', range:[1,2], value:1,
+      path:'[0,9) → [0,4) → [0,2) → [1,2)',
+      cap:'<b>solve(arr[1..2))</b> = [1]. Base case → <span class="formula">return 1</span>.' },
+    { id:6, phase:'combine', range:[0,2], leftRange:[0,1], rightRange:[1,2], leftMax:-2, rightMax:1, suffix:-2, prefix:1, cross:-1, result:1,
+      path:'[0,9) → [0,4) → [0,2)',
+      cap:'<b>Собираем solve(arr[0..2))</b> = [-2,1]. leftMax=-2, rightMax=1. crossMax: maxSuffix([-2])=-2, maxPrefix([1])=1. <span class="formula">cross = -2+1 = -1</span>. <span class="formula">return max(-2, 1, -1) = 1</span>.' },
+    { id:7, phase:'split', range:[2,4], mid:3,
+      path:'[0,9) → [0,4) → [2,4)',
+      cap:'<b>solve(arr[2..4))</b> = [-3,4]. Длина 2 → делим: <span class="formula">mid=3</span>. left=[-3] (arr[2..3)), right=[4] (arr[3..4)).' },
+    { id:8, phase:'base', range:[2,3], value:-3,
+      path:'[0,9) → [0,4) → [2,4) → [2,3)',
+      cap:'<b>solve(arr[2..3))</b> = [-3]. Base case → <span class="formula">return -3</span>.' },
+    { id:9, phase:'base', range:[3,4], value:4,
+      path:'[0,9) → [0,4) → [2,4) → [3,4)',
+      cap:'<b>solve(arr[3..4))</b> = [4]. Base case → <span class="formula">return 4</span>.' },
+    { id:10, phase:'combine', range:[2,4], leftRange:[2,3], rightRange:[3,4], leftMax:-3, rightMax:4, suffix:-3, prefix:4, cross:1, result:4,
+      path:'[0,9) → [0,4) → [2,4)',
+      cap:'<b>Собираем solve(arr[2..4))</b> = [-3,4]. leftMax=-3, rightMax=4. crossMax: maxSuffix([-3])=-3, maxPrefix([4])=4. <span class="formula">cross = -3+4 = 1</span>. <span class="formula">return max(-3, 4, 1) = 4</span>.' },
+    { id:11, phase:'combine', range:[0,4], leftRange:[0,2], rightRange:[2,4], leftMax:1, rightMax:4, suffix:1, prefix:1, cross:2, result:4,
+      path:'[0,9) → [0,4)',
+      cap:'<b>Собираем solve(arr[0..4))</b> = [-2,1,-3,4]. leftMax=1 (для [-2,1]), rightMax=4 (для [-3,4]). crossMax: maxSuffix(left=[-2,1]) справа налево: idx1=1→sum=1,max=1; idx0=-2→sum=-1,max=1(не обновился). <span class="formula">suffix=1</span>. maxPrefix(right=[-3,4]) слева направо: idx2=-3→sum=-3,max=-3; idx3=4→sum=1,max=1(обновился). <span class="formula">prefix=1</span>. <span class="formula">cross = 1+1 = 2</span>. <span class="formula">return max(1, 4, 2) = 4</span>. Итог: solve(arr[0..4)) = 4.' },
+    { id:12, phase:'split', range:[4,9], mid:6,
+      path:'[0,9) → [4,9)',
+      cap:'<b>solve(arr[4..9))</b> = [-1,2,1,-5,4] (5 элементов, снова нечётно). <span class="formula">mid=4+5/2=4+2=6</span>. left=[-1,2] (arr[4..6), 2 элемента), right=[1,-5,4] (arr[6..9), 3 элемента).' },
+    { id:13, phase:'split', range:[4,6], mid:5,
+      path:'[0,9) → [4,9) → [4,6)',
+      cap:'<b>solve(arr[4..6))</b> = [-1,2]. Длина 2 → делим: <span class="formula">mid=5</span>. left=[-1] (arr[4..5)), right=[2] (arr[5..6)).' },
+    { id:14, phase:'base', range:[4,5], value:-1,
+      path:'[0,9) → [4,9) → [4,6) → [4,5)',
+      cap:'<b>solve(arr[4..5))</b> = [-1]. Base case → <span class="formula">return -1</span>.' },
+    { id:15, phase:'base', range:[5,6], value:2,
+      path:'[0,9) → [4,9) → [4,6) → [5,6)',
+      cap:'<b>solve(arr[5..6))</b> = [2]. Base case → <span class="formula">return 2</span>.' },
+    { id:16, phase:'combine', range:[4,6], leftRange:[4,5], rightRange:[5,6], leftMax:-1, rightMax:2, suffix:-1, prefix:2, cross:1, result:2,
+      path:'[0,9) → [4,9) → [4,6)',
+      cap:'<b>Собираем solve(arr[4..6))</b> = [-1,2]. leftMax=-1, rightMax=2. crossMax: maxSuffix([-1])=-1, maxPrefix([2])=2. <span class="formula">cross = -1+2 = 1</span>. <span class="formula">return max(-1, 2, 1) = 2</span>.' },
+    { id:17, phase:'split', range:[6,9], mid:7,
+      path:'[0,9) → [4,9) → [6,9)',
+      cap:'<b>solve(arr[6..9))</b> = [1,-5,4] (3 элемента, нечётно). <span class="formula">mid=6+3/2=6+1=7</span>. left=[1] (arr[6..7), 1 элемент — сразу база), right=[-5,4] (arr[7..9), 2 элемента).' },
+    { id:18, phase:'base', range:[6,7], value:1,
+      path:'[0,9) → [4,9) → [6,9) → [6,7)',
+      cap:'<b>solve(arr[6..7))</b> = [1]. Длина 1 → base case напрямую (без дальнейшего деления). <span class="formula">return 1</span>.' },
+    { id:19, phase:'split', range:[7,9], mid:8,
+      path:'[0,9) → [4,9) → [6,9) → [7,9)',
+      cap:'<b>solve(arr[7..9))</b> = [-5,4]. Длина 2 → делим: <span class="formula">mid=8</span>. left=[-5] (arr[7..8)), right=[4] (arr[8..9)).' },
+    { id:20, phase:'base', range:[7,8], value:-5,
+      path:'[0,9) → [4,9) → [6,9) → [7,9) → [7,8)',
+      cap:'<b>solve(arr[7..8))</b> = [-5]. Base case → <span class="formula">return -5</span>.' },
+    { id:21, phase:'base', range:[8,9], value:4,
+      path:'[0,9) → [4,9) → [6,9) → [7,9) → [8,9)',
+      cap:'<b>solve(arr[8..9))</b> = [4]. Base case → <span class="formula">return 4</span>.' },
+    { id:22, phase:'combine', range:[7,9], leftRange:[7,8], rightRange:[8,9], leftMax:-5, rightMax:4, suffix:-5, prefix:4, cross:-1, result:4,
+      path:'[0,9) → [4,9) → [6,9) → [7,9)',
+      cap:'<b>Собираем solve(arr[7..9))</b> = [-5,4]. leftMax=-5, rightMax=4. crossMax: maxSuffix([-5])=-5, maxPrefix([4])=4. <span class="formula">cross = -5+4 = -1</span>. <span class="formula">return max(-5, 4, -1) = 4</span>.' },
+    { id:23, phase:'combine', range:[6,9], leftRange:[6,7], rightRange:[7,9], leftMax:1, rightMax:4, suffix:1, prefix:-1, cross:0, result:4,
+      path:'[0,9) → [4,9) → [6,9)',
+      cap:'<b>Собираем solve(arr[6..9))</b> = [1,-5,4]. leftMax=1 (одиночный [1]), rightMax=4 (для [-5,4]). crossMax: maxSuffix(left=[1])=1 (тривиально). maxPrefix(right=[-5,4]): idx7=-5→sum=-5,max=-5; idx8=4→sum=-1,max=max(-5,-1)=-1. <span class="formula">prefix=-1</span>. <span class="formula">cross = 1+(-1) = 0</span>. <span class="formula">return max(1, 4, 0) = 4</span>.' },
+    { id:24, phase:'combine', range:[4,9], leftRange:[4,6], rightRange:[6,9], leftMax:2, rightMax:4, suffix:2, prefix:1, cross:3, result:4,
+      path:'[0,9) → [4,9)',
+      cap:'<b>Собираем solve(arr[4..9))</b> = [-1,2,1,-5,4]. leftMax=2 (для [-1,2]), rightMax=4 (для [1,-5,4]). crossMax: maxSuffix(left=[-1,2]) справа налево: idx5=2→sum=2,max=2; idx4=-1→sum=1,max=2(не обновился). <span class="formula">suffix=2</span>. maxPrefix(right=[1,-5,4]) слева направо: idx6=1→sum=1,max=1; idx7=-5→sum=-4,max=1(не обновился); idx8=4→sum=0,max=1(не обновился). <span class="formula">prefix=1</span>. <span class="formula">cross = 2+1 = 3</span>. <span class="formula">return max(2, 4, 3) = 4</span>. Итог: solve(arr[4..9)) = 4.' },
+    { id:25, phase:'combine', range:[0,9], leftRange:[0,4], rightRange:[4,9], leftMax:4, rightMax:4, suffix:4, prefix:2, cross:6, result:6, final:true,
+      path:'[0,9)',
+      cap:'<b>Финальная сборка solve(arr[0..9))</b>. leftMax=4 (для [-2,1,-3,4]), rightMax=4 (для [-1,2,1,-5,4]) — оба одинаковые! crossMax: maxSuffix(left=[-2,1,-3,4]) справа налево: idx3=4→sum=4,max=4; idx2=-3→sum=1,max=4; idx1=1→sum=2,max=4; idx0=-2→sum=0,max=4. <span class="formula">suffix=4</span>. maxPrefix(right=[-1,2,1,-5,4]) слева направо: idx4=-1→sum=-1,max=-1; idx5=2→sum=1,max=1(обновился); idx6=1→sum=2,max=2(обновился); idx7=-5→sum=-3,max=2(не обновился); idx8=4→sum=1,max=2(не обновился). <span class="formula">prefix=2</span>. <span class="formula">cross = 4+2 = 6</span>. <span class="formula">return max(4, 4, 6) = 6</span>. Ответ 6 снова получен именно через crossMax — подмассив [4,-1,2,1] (индексы 3..6) пересекает границу между left и right.' }
+  ]
+};
+
+const scenarios = [scenario1, scenario2];
+
+let currentScenario = 0;
+let currentStep = 0;
+
+let ARR = [], N = 0, BOXW = 0, GAP = 0, BOXY = 60, BOXH = 56, startX = 0;
+let ROW0_Y = 0, ROW_H = 26;
+let LEVEL_BY_SIZE = {};
+
+const svg = document.getElementById('svg');
+const tabsEl = document.getElementById('tabs');
+
+function el(tag, attrs){
+  const e = document.createElementNS(SVGNS, tag);
+  for(const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
+function buildTabs(){
+  scenarios.forEach((sc, i) => {
+    const b = document.createElement('div');
+    b.className = 'tab' + (i===0 ? ' active' : '');
+    b.textContent = (i+1) + '';
+    b.title = sc.title;
+    b.onclick = () => selectScenario(i);
+    tabsEl.appendChild(b);
+  });
+}
+
+function selectScenario(i){
+  currentScenario = i;
+  currentStep = 0;
+  document.querySelectorAll('.tab').forEach((t, idx) => t.classList.toggle('active', idx===i));
+  document.getElementById('resultBox').classList.remove('show');
+  buildScene();
+  renderStep();
+}
+
+function boxLeft(i){ return startX + i*(BOXW+GAP); }
+function boxRight(i){ return boxLeft(i) + BOXW; }
+function boxCenter(i){ return boxLeft(i) + BOXW/2; }
+
+function buildScene(){
+  const sc = scenarios[currentScenario];
+  ARR = sc.arr;
+  N = ARR.length;
+  BOXW = sc.boxW;
+  GAP = sc.gap;
+  LEVEL_BY_SIZE = sc.levelBySize;
+
+  const totalW = N*BOXW + (N-1)*GAP;
+  startX = (700 - totalW) / 2;
+
+  const maxLevel = Math.max(...Object.values(LEVEL_BY_SIZE));
+  ROW0_Y = BOXY + BOXH + 26;
+  const svgHeight = ROW0_Y + maxLevel*ROW_H + 40;
+  svg.setAttribute('viewBox', '0 0 700 ' + svgHeight);
+
+  svg.innerHTML = '';
+  const overlayLayer = el('g', {id:'overlayLayer'});
+  svg.appendChild(overlayLayer);
+
+  for(let i=0;i<N;i++){
+    const x = boxLeft(i);
+    const g = el('g', {});
+    const rect = el('rect', {class:'box', x:x, y:BOXY, width:BOXW, height:BOXH, rx:8});
+    g.appendChild(rect);
+    const txt = el('text', {class:'charlabel', x:boxCenter(i), y:BOXY+BOXH/2+6});
+    txt.textContent = ARR[i];
+    g.appendChild(txt);
+    svg.appendChild(g);
+    const idxLbl = el('text', {class:'idxlabel', x:boxCenter(i), y:BOXY+BOXH+16});
+    idxLbl.textContent = 'i=' + i;
+    svg.appendChild(idxLbl);
+  }
+
+  const annLayer = el('g', {id:'annLayer'});
+  svg.appendChild(annLayer);
+
+  document.getElementById('scTitle').textContent = sc.title;
+  document.getElementById('scString').textContent = 'arr = [' + sc.arr.join(', ') + ']  (индексы 0..' + (N-1) + ')';
+}
+
+function colorForPhase(phase){
+  if(phase==='split') return '#ef9f27';
+  if(phase==='base') return '#1d9e75';
+  if(phase==='combine') return '#d85a30';
+  return '#3a3a3d';
+}
+
+function drawRangeOverlay(lo, hi, color, yTop, yBottom, dashed){
+  const layer = document.getElementById('overlayLayer');
+  const x1 = boxLeft(lo), x2 = boxRight(hi-1);
+  const rect = el('rect', {
+    x:x1-3, y:yTop, width:(x2-x1)+6, height:yBottom-yTop, rx:10,
+    fill:'none', stroke:color, 'stroke-width':2.5
+  });
+  if(dashed) rect.setAttribute('stroke-dasharray', '5,4');
+  layer.appendChild(rect);
+}
+
+function drawBracket(lo, hi, label, color, level, bold){
+  const annLayer = document.getElementById('annLayer');
+  const x1 = boxLeft(lo)+5, x2 = boxRight(hi-1)-5;
+  const y = ROW0_Y + level*ROW_H;
+  const line = el('path', {
+    d: `M${x1} ${y} L${x1} ${y+6} L${x2} ${y+6} L${x2} ${y}`,
+    fill:'none', stroke:color, 'stroke-width': bold?2:1.3
+  });
+  annLayer.appendChild(line);
+  const txt = el('text', {class:'bracketlabel', x:(x1+x2)/2, y:y+22, fill:color});
+  txt.textContent = label;
+  annLayer.appendChild(txt);
+}
+
+function renderStep(){
+  const sc = scenarios[currentScenario];
+  const s = sc.steps[currentStep];
+  document.getElementById('overlayLayer').innerHTML = '';
+  document.getElementById('annLayer').innerHTML = '';
+
+  document.getElementById('capbox').innerHTML = s.cap;
+  document.getElementById('pathLine').innerHTML = 'Путь рекурсии: <b>' + s.path + '</b>';
+  document.getElementById('stepInd').textContent = 'Шаг ' + (currentStep+1) + ' / ' + sc.steps.length;
+  document.getElementById('prevBtn').disabled = currentStep===0;
+  document.getElementById('nextBtn').disabled = currentStep===sc.steps.length-1;
+
+  const drawn = new Set();
+  for(let i=0;i<currentStep;i++){
+    const st = sc.steps[i];
+    if(st.phase==='base'){
+      const key = rangeKey(st.range[0], st.range[1]);
+      if(!drawn.has(key)){
+        drawn.add(key);
+        const size = st.range[1]-st.range[0];
+        drawBracket(st.range[0], st.range[1], '='+st.value, '#1d9e75', LEVEL_BY_SIZE[size], false);
+      }
+    } else if(st.phase==='combine'){
+      const key = rangeKey(st.range[0], st.range[1]);
+      if(!drawn.has(key)){
+        drawn.add(key);
+        const size = st.range[1]-st.range[0];
+        drawBracket(st.range[0], st.range[1], '='+st.result, '#ef9f27', LEVEL_BY_SIZE[size], false);
+      }
+    }
+  }
+
+  const [lo, hi] = s.range;
+  const size = hi - lo;
+
+  if(s.phase==='split'){
+    drawRangeOverlay(lo, hi, colorForPhase('split'), BOXY-8, BOXY+BOXH+8, false);
+    const midX = (boxRight(s.mid-1) + boxLeft(s.mid)) / 2;
+    const layer = document.getElementById('overlayLayer');
+    const line = el('line', {x1:midX, y1:BOXY-16, x2:midX, y2:BOXY+BOXH+16, stroke:'#ef9f27', 'stroke-width':1.5, 'stroke-dasharray':'4,4'});
+    layer.appendChild(line);
+    const lbl = el('text', {class:'midlabel', x:midX, y:BOXY-20});
+    lbl.textContent = 'mid=' + s.mid;
+    layer.appendChild(lbl);
+  } else if(s.phase==='base'){
+    drawRangeOverlay(lo, hi, colorForPhase('base'), BOXY-8, BOXY+BOXH+8, false);
+    drawBracket(lo, hi, '='+s.value, '#1d9e75', LEVEL_BY_SIZE[size], true);
+  } else if(s.phase==='combine'){
+    drawRangeOverlay(s.leftRange[0], s.leftRange[1], '#7f77dd', BOXY-4, BOXY+BOXH+4, true);
+    drawRangeOverlay(s.rightRange[0], s.rightRange[1], '#4fa3d1', BOXY-4, BOXY+BOXH+4, true);
+    drawRangeOverlay(lo, hi, colorForPhase('combine'), BOXY-10, BOXY+BOXH+10, false);
+    drawBracket(lo, hi, '='+s.result, '#ef9f27', LEVEL_BY_SIZE[size], true);
+  }
+
+  const resultBox = document.getElementById('resultBox');
+  if(s.final){
+    resultBox.innerHTML = sc.finalText;
+    resultBox.classList.add('show');
+  } else {
+    resultBox.classList.remove('show');
+  }
+}
+
+document.getElementById('prevBtn').onclick = () => { if(currentStep>0){ currentStep--; renderStep(); } };
+document.getElementById('nextBtn').onclick = () => {
+  const sc = scenarios[currentScenario];
+  if(currentStep<sc.steps.length-1){ currentStep++; renderStep(); }
+};
+
+buildTabs();
+buildScene();
+renderStep();
+</script>
+</body>
+</html>
